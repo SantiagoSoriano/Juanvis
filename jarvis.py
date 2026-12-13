@@ -5,7 +5,6 @@ import json
 import queue
 import subprocess
 import datetime
-import urllib.request
 import numpy as np
 import sounddevice as sd
 
@@ -51,20 +50,22 @@ def hablar(texto):
     clave = os.environ.get("ELEVENLABS_API_KEY")
     voz = os.environ.get("ELEVENLABS_VOICE_ID")
     if clave and voz:
-        try:
-            datos = json.dumps({"text": texto, "model_id": "eleven_multilingual_v2"}).encode()
-            req = urllib.request.Request(
-                f"https://api.elevenlabs.io/v1/text-to-speech/{voz}",
-                data=datos,
-                headers={"xi-api-key": clave, "Content-Type": "application/json", "Accept": "audio/mpeg"},
+        datos = json.dumps({"text": texto, "model_id": "eleven_multilingual_v2"})
+        mp3 = os.path.join(CARPETA, "saludo.mp3")
+        for intento in range(2):
+            r = subprocess.run(
+                ["curl", "-sS", "--max-time", "30", "-o", mp3, "-w", "%{http_code}",
+                 "-X", "POST", f"https://api.elevenlabs.io/v1/text-to-speech/{voz}",
+                 "-H", f"xi-api-key: {clave}", "-H", "Content-Type: application/json",
+                 "-H", "Accept: audio/mpeg", "-d", datos],
+                capture_output=True, text=True,
             )
-            mp3 = os.path.join(CARPETA, "saludo.mp3")
-            with urllib.request.urlopen(req, timeout=30) as resp, open(mp3, "wb") as f:
-                f.write(resp.read())
-            subprocess.run(["afplay", "-v", "0.9", mp3])
-            return
-        except Exception as e:
-            print(f"ElevenLabs falló ({e}); uso la voz de la Mac")
+            if r.stdout.strip() == "200":
+                subprocess.run(["afplay", "-v", "0.9", mp3])
+                return
+            print(f"ElevenLabs falló (intento {intento + 1}: {r.stdout.strip() or r.stderr.strip()})")
+            time.sleep(1)
+        print("Uso la voz de la Mac")
     subprocess.run(["say", "-v", VOZ_MAC, texto])
 
 
