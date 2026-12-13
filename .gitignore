@@ -1,0 +1,9 @@
+.spotify_cache
+.cache*
+*.csv
+resumen.txt
+saludo.mp3
+*.mp3
+.env
+__pycache__/
+.DS_Store
